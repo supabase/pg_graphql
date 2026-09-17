@@ -4563,8 +4563,13 @@ impl std::fmt::Display for AggregateOperation {
     }
 }
 
-/// Determines if a column's type is suitable for a given aggregate operation.
+/// Determines if a column is selectable by the current role and its type is suitable for a given
+/// aggregate operation.
 fn is_aggregatable(column: &Column, op: &AggregateOperation) -> bool {
+    if !column.permissions.is_selectable {
+        return false;
+    }
+
     let Some(ref type_) = column.type_ else {
         return false;
     };

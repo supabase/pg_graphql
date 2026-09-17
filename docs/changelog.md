@@ -142,3 +142,4 @@
 ## master
 
 - bugfix: release cached schema metadata from older schema versions in long-lived connections
+- bugfix: omit columns the role cannot select from aggregate types in the GraphQL schema
