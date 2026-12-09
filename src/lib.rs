@@ -4,6 +4,7 @@ use graphql_parser::query::parse_query;
 use pgrx::*;
 use resolve::resolve_inner;
 use serde_json::json;
+use std::cell::Cell;
 
 mod builder;
 mod constants;
@@ -23,6 +24,22 @@ extension_sql_file!("../sql/schema_version.sql");
 extension_sql_file!("../sql/directives.sql");
 extension_sql_file!("../sql/raise_exception.sql");
 extension_sql_file!("../sql/resolve.sql", requires = [resolve]);
+
+thread_local! {
+    static CACHED_SCHEMA_VERSION: Cell<Option<i32>> = const { Cell::new(None) };
+}
+
+fn invalidate_schema_caches(schema_version: i32) {
+    CACHED_SCHEMA_VERSION.with(|version| {
+        if let Some(previous) = version.replace(Some(schema_version))
+            && previous != schema_version
+        {
+            // The derived GraphQL types also hold references to their SQL context.
+            graphql::clear_schema_caches();
+            sql_types::clear_context_cache();
+        }
+    });
+}
 
 #[allow(non_snake_case, unused_variables)]
 #[pg_extern(name = "_internal_resolve")]
@@ -49,6 +66,7 @@ fn resolve(
         }
         Ok(query_ast) => {
             let sql_config = sql_types::load_sql_config();
+            invalidate_schema_caches(sql_config.schema_version);
             let context = sql_types::load_sql_context(&sql_config);
 
             match context {
