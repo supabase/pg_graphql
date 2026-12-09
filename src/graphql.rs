@@ -2,8 +2,8 @@ use crate::constants::{
     aggregate, args, connection, introspection, mutation, page_info, pagination,
 };
 use crate::sql_types::*;
-use cached::SizedCache;
 use cached::proc_macro::cached;
+use cached::{Cached, SizedCache};
 use itertools::Itertools;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -551,6 +551,12 @@ pub enum __Type {
     NonNull(NonNullType),
     Aggregate(AggregateType),
     AggregateNumeric(AggregateNumericType),
+}
+
+pub(crate) fn clear_schema_caches() {
+    FIELD_MAP.lock().unwrap().cache_clear();
+    INPUT_FIELD_MAP.lock().unwrap().cache_clear();
+    TYPE_MAP.lock().unwrap().cache_clear();
 }
 
 #[cached(

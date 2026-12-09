@@ -1,6 +1,6 @@
 use bimap::BiBTreeMap;
-use cached::SizedCache;
 use cached::proc_macro::cached;
+use cached::{Cached, SizedCache};
 use lazy_static::lazy_static;
 use pgrx::*;
 use serde::{Deserialize, Serialize};
@@ -873,6 +873,10 @@ pub fn calculate_hash<T: Hash>(t: &T) -> u64 {
     let mut s = DefaultHasher::new();
     t.hash(&mut s);
     s.finish()
+}
+
+pub(crate) fn clear_context_cache() {
+    LOAD_SQL_CONTEXT.lock().unwrap().cache_clear();
 }
 
 #[cached(
