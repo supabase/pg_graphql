@@ -141,4 +141,5 @@
 
 ## master
 
+- bugfix: omitted `filter` or `orderBy` variables on function collections raised an `Absent` error
 - bugfix: release cached schema metadata from older schema versions in long-lived connections
