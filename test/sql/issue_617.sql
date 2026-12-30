@@ -71,4 +71,33 @@ begin;
         variables := '{"category": "b"}'
         )
     );
+
+    create function accounts_from(min_id int)
+        returns setof account
+        stable
+        language sql
+    as $$
+        select * from account where id >= min_id;
+    $$;
+
+    -- Function arg is applied when filter and orderBy variables are omitted
+    select jsonb_pretty(
+        graphql.resolve($$
+            query Accounts($category: String, $direction: OrderByDirection) {
+              accountsFrom(
+                minId: 2
+                filter: {category: {eq: $category}}
+                orderBy: [{id: $direction}]
+              ) {
+                edges {
+                  node {
+                    id
+                  }
+                }
+              }
+            }
+        $$,
+        variables := '{}'
+        )
+    );
 rollback;

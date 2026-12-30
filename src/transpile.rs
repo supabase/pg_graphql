@@ -561,11 +561,9 @@ impl FunctionCallBuilder {
     fn to_sql(&self, param_context: &mut ParamContext) -> GraphQLResult<String> {
         let mut arg_clauses = vec![];
         for (arg, arg_value) in &self.args_builder.args {
-            if let Some(arg) = arg {
-                let arg_clause = param_context.clause_for(arg_value, &arg.type_name)?;
-                let named_arg_clause = format!("{} => {}", quote_ident(&arg.name), arg_clause);
-                arg_clauses.push(named_arg_clause);
-            }
+            let arg_clause = param_context.clause_for(arg_value, &arg.type_name)?;
+            let named_arg_clause = format!("{} => {}", quote_ident(&arg.name), arg_clause);
+            arg_clauses.push(named_arg_clause);
         }
 
         let args_clause = format!("({})", arg_clauses.join(", "));
