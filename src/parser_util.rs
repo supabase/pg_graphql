@@ -310,7 +310,7 @@ pub fn validate_arg_from_type(type_: &__Type, value: &gson::Value) -> GraphQLRes
                 Scalar::String(Some(max_length)) => match value {
                     GsonValue::Absent | GsonValue::Null => value.clone(),
                     GsonValue::String(string_content) => {
-                        match string_content.len() as i32 > *max_length {
+                        match string_content.chars().count() as i32 > *max_length {
                             false => value.clone(),
                             true => {
                                 return Err(GraphQLError::type_error(format!(
