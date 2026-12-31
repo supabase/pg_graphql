@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::HashSet;
 use std::hash::Hash;
 
@@ -12,7 +13,7 @@ use crate::transpile::{MutationEntrypoint, QueryEntrypoint};
 use graphql_parser::query::Selection;
 use graphql_parser::query::{
     Definition, Document, FragmentDefinition, Mutation, OperationDefinition, Query, SelectionSet,
-    Text, VariableDefinition,
+    Text, Value as GraphQLValue, VariableDefinition,
 };
 use itertools::Itertools;
 use serde_json::{Value, json};
@@ -133,6 +134,8 @@ where
                 };
             }
 
+            let variables = &with_boolean_defaults(&op, variables);
+
             match op {
                 OperationDefinition::Query(query) => {
                     resolve_query(query, schema, variables, fragment_defs)
@@ -152,6 +155,34 @@ where
             }
         }
     }
+}
+
+/// Fills in omitted `Boolean` variables from their declared defaults.
+///
+/// `@skip` and `@include` are evaluated against the request variables alone.
+fn with_boolean_defaults<'a, 'b, T>(
+    operation: &OperationDefinition<'a, T>,
+    variables: &'b Value,
+) -> Cow<'b, Value>
+where
+    T: Text<'a>,
+{
+    let variable_definitions = match operation {
+        OperationDefinition::Query(query) => &query.variable_definitions[..],
+        OperationDefinition::Mutation(mutation) => &mutation.variable_definitions[..],
+        _ => &[],
+    };
+
+    let mut variables = Cow::Borrowed(variables);
+    for definition in variable_definitions {
+        let name = definition.name.as_ref();
+        if let Some(GraphQLValue::Boolean(default)) = definition.default_value
+            && variables.get(name).is_none()
+        {
+            variables.to_mut()[name] = json!(default);
+        }
+    }
+    variables
 }
 
 /// Maximum depth of nested field selections allowed in a single operation.
