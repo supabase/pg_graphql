@@ -142,3 +142,4 @@
 ## master
 
 - bugfix: release cached schema metadata from older schema versions in long-lived connections
+- bugfix: `@skip` and `@include` use variable default values when a variable is omitted

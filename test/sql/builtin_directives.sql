@@ -201,4 +201,57 @@ begin;
         $$)
     );
 
+    -- Variable defaults apply when the variables are omitted
+    select jsonb_pretty(
+        graphql.resolve($$
+            query XXX($should_skip: Boolean = true, $should_include: Boolean = false){
+              bookCollection{
+                edges {
+                  node {
+                    id
+                    verif1: isVerified @skip(if: $should_skip)
+                    verif2: isVerified @include(if: $should_include)
+                  }
+                }
+              }
+            }
+          $$,
+          '{}'
+        )
+    );
+
+    -- Provided values win over variable defaults
+    select jsonb_pretty(
+        graphql.resolve($$
+            query XXX($should_skip: Boolean = true, $should_include: Boolean = false){
+              bookCollection{
+                edges {
+                  node {
+                    id
+                    verif1: isVerified @skip(if: $should_skip)
+                    verif2: isVerified @include(if: $should_include)
+                  }
+                }
+              }
+            }
+          $$,
+          '{"should_skip": false, "should_include": true}'
+        )
+    );
+
+    -- Mutations use variable defaults too
+    select jsonb_pretty(
+        graphql.resolve($$
+            mutation XXX($should_include: Boolean = true){
+              updateBookCollection(set: {isVerified: false}) {
+                affectedCount @include(if: $should_include)
+                records {
+                  id
+                }
+              }
+            }
+          $$
+        )
+    );
+
 rollback;
