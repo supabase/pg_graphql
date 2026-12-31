@@ -142,3 +142,4 @@
 ## master
 
 - bugfix: release cached schema metadata from older schema versions in long-lived connections
+- bugfix: `varchar(n)` and `char(n)` input limits count characters instead of bytes

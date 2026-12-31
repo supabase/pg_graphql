@@ -74,4 +74,40 @@ begin;
     $$);
 
 
+    -- Expect success, limits count characters rather than bytes
+    select graphql.resolve($$
+    mutation {
+      insertIntoMemoCollection(objects: [
+        { vc8: "éééééééé", c2: "中文" }
+      ]) {
+        records {
+          vc8
+          c2
+        }
+      }
+    }
+    $$);
+
+    -- Expect success, multibyte filter value
+    select graphql.resolve($$
+    {
+      memoCollection(filter: {c2: {eq: "中文"}}){
+        edges { node { vc8 } }
+      }
+    }
+    $$);
+
+    -- Expect fail, multibyte value one character too long
+    select graphql.resolve($$
+    mutation {
+      insertIntoMemoCollection(objects: [
+        { vc8: "ééééééééé", c2: "bb" }
+      ]) {
+        records {
+          id
+        }
+      }
+    }
+    $$);
+
 rollback;
