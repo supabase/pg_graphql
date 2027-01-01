@@ -2371,6 +2371,33 @@ impl ___Type for NodeType {
             relation_fields.push(relation_field);
         }
 
+        let mut reserved_names = None;
+        let mut relationship_names = HashSet::new();
+        for index in (0..relation_fields.len()).rev() {
+            // Field lookup uses the last relationship with a given name.
+            if relationship_names.insert(relation_fields[index].name()) {
+                continue;
+            }
+
+            let reserved_names = reserved_names.get_or_insert_with(|| {
+                node_id_field
+                    .iter()
+                    .chain(&column_fields)
+                    .chain(&relation_fields)
+                    .chain(&function_fields)
+                    .map(__Field::name)
+                    .collect::<HashSet<_>>()
+            });
+            let field = &mut relation_fields[index];
+            for suffix in 2.. {
+                let candidate = format!("{}{suffix}", field.name_);
+                if reserved_names.insert(candidate.clone()) {
+                    field.name_ = candidate;
+                    break;
+                }
+            }
+        }
+
         Some(
             vec![
                 node_id_field,
