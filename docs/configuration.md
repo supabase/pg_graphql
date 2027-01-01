@@ -569,6 +569,8 @@ type Account {
 
 Use the `"local_name"` and `"foreign_name"` JSON keys to override a relationship's inbound and outbound field names.
 
+When several relationships produce the same field name, additional relationships receive numeric suffixes such as `author2`. The suffix skips names already used by other fields on the same type. Set a name override on the relationship to give it a descriptive name.
+
 ```sql
 create table "Account"(
     id serial primary key
