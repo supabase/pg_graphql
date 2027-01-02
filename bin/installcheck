@@ -45,6 +45,10 @@ if [ "$#" -ne 0 ]; then
   TESTS=$@
 else
   TESTS=$(ls ${TESTDIR}/sql | sed -e 's/\..*$//' | sort)
+  if [ "$(psql -Atc "select exists (select from pg_available_extensions where name = 'postgis')")" = f ]; then
+    echo "Skipping postgis_filter: PostGIS is not installed"
+    TESTS=$(printf '%s\n' "$TESTS" | sed '/^postgis_filter$/d')
+  fi
 fi
 
 # Execute the test fixtures

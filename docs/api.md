@@ -2841,6 +2841,39 @@ The returns the following data. Note that `amount` is serialized as a string
 }
 ```
 
+### PostGIS filters
+
+Enable spatial filtering per PostGIS `geometry` or `geography` column with a
+comment directive.
+
+```sql
+comment on column places.shape is '@graphql({"postgis": true})';
+```
+
+The enabled column exposes a `PostGISFilter` with `intersects`, `eq`, and `is`.
+This query finds places whose `shape` intersects a polygon.
+
+```graphql
+{
+  placesCollection(
+    filter: { shape: { intersects: "SRID=4326;POLYGON((0 0,4 0,0 4,0 0))" } }
+  ) {
+    edges {
+      node {
+        id
+      }
+    }
+  }
+}
+```
+
+Supply a WKT or EWKT string accepted by the column's PostGIS type. For
+`geometry`, use EWKT to include the SRID when the column uses a nonzero SRID.
+The predicate uses PostGIS
+[`ST_Intersects`](https://postgis.net/docs/ST_Intersects.html) for both types.
+The directive changes only the column's filter input type. Columns without the
+directive keep `OpaqueFilter`, and both continue to use `Opaque` for column values.
+
 ### Opaque
 
 PostgreSQL's type system is extensible and not all types handle all operations e.g. filtering with `like`. To account for these, `pg_graphql` introduces a scalar `Opaque` type. The `Opaque` type uses PostgreSQL's `to_json` method to serialize values. That allows complex or unknown types to be included in the schema by delegating handling to the client.

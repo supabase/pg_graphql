@@ -37,6 +37,8 @@ You can run a single test by passing its name to the `installcheck` command. For
 ./bin/installcheck aliases
 ```
 
+The default suite skips `postgis_filter` unless PostGIS is installed for the test server. Install PostGIS and run `./bin/installcheck postgis_filter` to exercise the spatial integration directly.
+
 When writing a new test, or editing an existing one, the file in `./result` should be inspected manually and then copied over to the `./test/expected` folder to make the test pass.
 
 ### Debugging
