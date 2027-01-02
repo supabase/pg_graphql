@@ -26,6 +26,7 @@ pub struct ColumnPermissions {
 pub struct ColumnDirectives {
     pub name: Option<String>,
     pub description: Option<String>,
+    pub postgis: bool,
 }
 
 #[derive(Deserialize, Clone, Debug, Eq, PartialEq, Hash)]
@@ -44,6 +45,16 @@ pub struct Column {
     pub permissions: ColumnPermissions,
     pub comment: Option<String>,
     pub directives: ColumnDirectives,
+}
+
+impl Column {
+    pub fn postgis_type(&self) -> Option<(&Type, &str)> {
+        if !self.directives.postgis {
+            return None;
+        }
+        let sql_type = self.type_.as_deref()?;
+        Some((sql_type, sql_type.postgis_schema.as_deref()?))
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, Eq, PartialEq, Hash)]
@@ -365,6 +376,7 @@ pub struct Type {
     pub schema_oid: u32,
     pub name: String,
     pub category: TypeCategory,
+    pub postgis_schema: Option<String>,
     pub array_element_type_oid: Option<u32>,
     pub table_oid: Option<u32>,
     pub comment: Option<String>,

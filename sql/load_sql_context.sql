@@ -90,6 +90,20 @@ select
                             'oid', pt.oid::bigint,
                             'schema_oid', pt.typnamespace::bigint,
                             'name', pt.typname,
+                            'postgis_schema', case
+                                when pt.typname in ('geometry', 'geography')
+                                    and exists (
+                                        select 1
+                                        from pg_catalog.pg_depend pd
+                                        join pg_catalog.pg_extension pe on pe.oid = pd.refobjid
+                                        where pd.classid = 'pg_catalog.pg_type'::regclass
+                                            and pd.objid = pt.oid
+                                            and pd.refclassid = 'pg_catalog.pg_extension'::regclass
+                                            and pd.deptype = 'e'
+                                            and pe.extname = 'postgis'
+                                    )
+                                then swp.name
+                            end,
                             'category', case
                                 when pt.typcategory = 'A' then 'Array'
                                 when pt.typcategory = 'E' then 'Enum'
@@ -350,7 +364,8 @@ select
                                                 select
                                                     jsonb_build_object(
                                                         'name', d.directive ->> 'name',
-                                                        'description', d.directive -> 'description'
+                                                        'description', d.directive -> 'description',
+                                                        'postgis', coalesce(d.directive -> 'postgis' = 'true'::jsonb, false)
                                                     )
                                                 from
                                                     directives d

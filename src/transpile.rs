@@ -729,6 +729,21 @@ impl FilterBuilderElem {
                             }
                         )
                     }
+                    FilterOp::Intersects => {
+                        let (sql_type, postgis_schema) = column.postgis_type().ok_or_else(|| {
+                            GraphQLError::sql_generation(
+                                "Intersects filter requires a PostGIS column with an enabled directive",
+                            )
+                        })?;
+                        let schema = quote_ident(postgis_schema);
+                        // Use the base type so typed point columns can be tested against polygons.
+                        let cast_type_name = format!("{schema}.{}", quote_ident(&sql_type.name));
+                        let val_clause = param_context.clause_for(value, &cast_type_name)?;
+                        format!(
+                            "{schema}.st_intersects({block_name}.{}, {val_clause})",
+                            quote_ident(&column.name)
+                        )
+                    }
                     _ => {
                         let cast_type_name = match op {
                             FilterOp::In => format!("{}[]", column.type_name),
@@ -759,9 +774,9 @@ impl FilterBuilderElem {
                                 FilterOp::Contains => "@>",
                                 FilterOp::ContainedBy => "<@",
                                 FilterOp::Overlap => "&&",
-                                FilterOp::Is => {
+                                FilterOp::Is | FilterOp::Intersects => {
                                     return Err(GraphQLError::sql_generation(
-                                        "Error transpiling Is filter",
+                                        "Expected a special-case filter predicate",
                                     ));
                                 }
                             },

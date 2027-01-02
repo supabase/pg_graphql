@@ -7,6 +7,7 @@ ENV build_deps ca-certificates \
   build-essential \
   libpq-dev \
   postgresql-server-dev-${PG_MAJOR} \
+  postgresql-${PG_MAJOR}-postgis-3 \
   curl \
   libreadline6-dev \
   zlib1g-dev

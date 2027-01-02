@@ -1167,6 +1167,7 @@ pub enum FilterableType {
     Scalar(Scalar),
     Enum(EnumType),
     List(ListType),
+    PostGis,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
@@ -1180,6 +1181,7 @@ impl FilterTypeType {
         match &self.entity {
             FilterableType::Scalar(s) => s.name().expect("scalar name should exist"),
             FilterableType::Enum(e) => e.name().expect("enum type name should exist"),
+            FilterableType::PostGis => "PostGIS".to_string(),
             FilterableType::List(l) => format!(
                 "{}List",
                 l.of_type()
@@ -3492,6 +3494,7 @@ pub enum FilterOp {
     Contains,
     ContainedBy,
     Overlap,
+    Intersects,
 }
 
 impl Display for FilterOp {
@@ -3513,6 +3516,7 @@ impl Display for FilterOp {
             Self::Contains => "contains",
             Self::ContainedBy => "containedBy",
             Self::Overlap => "overlaps",
+            Self::Intersects => "intersects",
         };
         write!(f, "{res}")
     }
@@ -3539,6 +3543,7 @@ impl FromStr for FilterOp {
             "contains" => Ok(Self::Contains),
             "containedBy" => Ok(Self::ContainedBy),
             "overlaps" => Ok(Self::Overlap),
+            "intersects" => Ok(Self::Intersects),
             other => Err(format!("Invalid filter operation: {}", other)),
         }
     }
@@ -3712,9 +3717,29 @@ impl ___Type for FilterTypeType {
                             sql_type: None,
                         }),
                         // shouldn't happen since we've covered all cases in supported_ops
-                        FilterOp::Contains | FilterOp::ContainedBy | FilterOp::Overlap => None,
+                        FilterOp::Contains
+                        | FilterOp::ContainedBy
+                        | FilterOp::Overlap
+                        | FilterOp::Intersects => None,
                     })
                     .collect()
+            }
+            FilterableType::PostGis => {
+                let mut fields = FilterTypeType {
+                    entity: FilterableType::Scalar(Scalar::Opaque),
+                    schema: Arc::clone(&self.schema),
+                }
+                .input_fields()?;
+                fields.push(__InputValue {
+                    name_: FilterOp::Intersects.to_string(),
+                    type_: __Type::Scalar(Scalar::String(None)),
+                    description: Some(
+                        "Whether the column intersects a WKT or EWKT shape".to_string(),
+                    ),
+                    default_value: None,
+                    sql_type: None,
+                });
+                fields
             }
             FilterableType::Enum(enum_) => {
                 vec![
@@ -3850,7 +3875,11 @@ impl ___Type for FilterEntityType {
                         __Type::Scalar(s) => Some(__InputValue {
                             name_: column_graphql_name,
                             type_: __Type::FilterType(FilterTypeType {
-                                entity: FilterableType::Scalar(s),
+                                entity: if col.postgis_type().is_some() {
+                                    FilterableType::PostGis
+                                } else {
+                                    FilterableType::Scalar(s)
+                                },
                                 schema: Arc::clone(&self.schema),
                             }),
                             description: None,
@@ -4264,6 +4293,8 @@ impl __Schema {
             }),
         ];
 
+        let mut has_postgis_filter = false;
+
         if self.mutations_exist() {
             types_.push(__Type::Mutation(MutationType {
                 schema: Arc::clone(&schema_rc),
@@ -4296,6 +4327,11 @@ impl __Schema {
                 table: Arc::clone(table),
                 schema: Arc::clone(&schema_rc),
             }));
+            has_postgis_filter = has_postgis_filter
+                || table
+                    .columns
+                    .iter()
+                    .any(|col| col.permissions.is_selectable && col.postgis_type().is_some());
 
             types_.push(__Type::OrderByEntity(OrderByEntityType {
                 table: Arc::clone(table),
@@ -4377,6 +4413,13 @@ impl __Schema {
                     }
                 }
             }
+        }
+
+        if has_postgis_filter {
+            types_.push(__Type::FilterType(FilterTypeType {
+                entity: FilterableType::PostGis,
+                schema: Arc::clone(&schema_rc),
+            }));
         }
 
         for (_, enum_) in self
